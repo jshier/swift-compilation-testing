@@ -15,7 +15,15 @@ struct PackageBuild: Sendable {
   /// Finds the package containing a test file: the nearest directory above it with a
   /// `Package.swift`.
   static func packageDirectory(containing filePath: StaticString) throws -> URL {
-    var directory = URL(fileURLWithPath: "\(filePath)").deletingLastPathComponent()
+    // Test runners spell the same file differently (Xcode can report `/tmp/…` where SwiftPM
+    // reports `/private/tmp/…`). Builds reached through two spellings of one scratch directory
+    // load the same Clang modules from two paths and fail, so use the canonical path.
+    let path = "\(filePath)"
+    let canonical = realpath(path, nil).map { pointer in
+      defer { free(pointer) }
+      return String(cString: pointer)
+    }
+    var directory = URL(fileURLWithPath: canonical ?? path).deletingLastPathComponent()
     while directory.path != "/" {
       if FileManager.default.fileExists(
         atPath: directory.appendingPathComponent("Package.swift").path
