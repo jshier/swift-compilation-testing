@@ -34,6 +34,39 @@ extension Trait where Self == _CompilationTestTrait {
   }
 }
 
+extension Trait where Self == ConditionTrait {
+  /// Enables a test only when the Swift compiler the tests run with has a version in a range.
+  ///
+  /// Use it for expectations that only hold for some compilers, such as a diagnostic that
+  /// changed in a newer release:
+  ///
+  /// ```swift
+  /// @Test(.swiftCompiler(atLeast: .v65))
+  /// func `missing cases are listed in one note`() async {
+  ///   // …
+  /// }
+  /// ```
+  ///
+  /// A development compiler counts as the release it leads to, so `6.5-dev` is at least `6.5`.
+  ///
+  /// - Parameters:
+  ///   - minimum: The oldest compiler version the test supports, _e.g._ `.v65` or `"6.5"`, or
+  ///     `nil` for no lower bound.
+  ///   - maximum: The compiler version the test stops supporting, or `nil` for no upper bound.
+  public static func swiftCompiler(
+    atLeast minimum: CompilerVersion? = nil,
+    below maximum: CompilerVersion? = nil
+  ) -> Self {
+    let bounds = [
+      minimum.map { "≥ \($0.shortDescription)" }, maximum.map { "< \($0.shortDescription)" },
+    ]
+    .compactMap { $0 }
+    return .enabled("Requires a Swift compiler \(bounds.joined(separator: " and "))") {
+      try await HostCompiler.current.value.version.isIn(atLeast: minimum, below: maximum)
+    }
+  }
+}
+
 public struct _CompilationTestTrait: SuiteTrait, TestTrait {
   public let isRecursive = true
   let flags: [SwiftFlag]

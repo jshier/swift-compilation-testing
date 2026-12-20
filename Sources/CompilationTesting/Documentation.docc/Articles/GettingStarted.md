@@ -2,7 +2,7 @@
 
 Learn the basics of writing your first compilation test.
 
-Import CompilationTesting and pass a string of Swift source to ``assertCompilation(mode:imports:flags:message:record:of:diagnostics:fileID:file:function:line:column:)``:
+Import CompilationTesting and pass a string of Swift source to ``assertCompilation(mode:imports:flags:message:record:of:diagnostics:fileID:file:function:line:column:)-34eas``:
 
 ```swift
 import CompilationTesting

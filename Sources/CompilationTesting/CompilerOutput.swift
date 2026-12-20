@@ -3,9 +3,9 @@ import Foundation
 /// A strategy for turning what the compiler produced into a value to assert on.
 ///
 /// Outputs are used with
-/// ``assertCompilation(_:mode:imports:flags:message:record:of:output:fileID:file:function:line:column:)``,
+/// ``assertCompilation(_:mode:imports:flags:message:record:of:output:fileID:file:function:line:column:)-2sivd``,
 /// which snapshots them inline. The built-in output is ``diagnostics``, which is what
-/// ``assertCompilation(mode:imports:flags:message:record:of:diagnostics:fileID:file:function:line:column:)``
+/// ``assertCompilation(mode:imports:flags:message:record:of:diagnostics:fileID:file:function:line:column:)-34eas``
 /// asserts on.
 ///
 /// New outputs can be built from any ``CompilerArtifact``, or by transforming an existing output
