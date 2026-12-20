@@ -23,14 +23,66 @@ extension Trait where Self == _CompilationTestTrait {
   ///   - mode: The compilation mode to use, or `nil` to inherit the mode already in scope.
   ///   - imports: Module names to import, appended after any imports already in scope.
   ///   - flags: Flags to pass to the Swift compiler, appended after any flags already in scope.
+  ///   - toolchain: The toolchain to compile with, or `nil` to inherit the toolchain already in
+  ///     scope.
   ///   - record: The snapshot recording mode, or `nil` to inherit the mode already in scope.
   public static func compilation(
     mode: CompilationMode? = nil,
     imports: [String] = [],
     flags: [SwiftFlag] = [],
+    toolchain: Toolchain? = nil,
     record: RecordMode? = nil
   ) -> Self {
-    _CompilationTestTrait(flags: flags, imports: imports, mode: mode, record: record)
+    _CompilationTestTrait(
+      flags: flags,
+      imports: imports,
+      mode: mode,
+      record: record,
+      toolchain: toolchain
+    )
+  }
+}
+
+extension Trait where Self == ConditionTrait {
+  /// Enables a test only when a toolchain's compiler version falls in a range.
+  ///
+  /// Use it for expectations that only hold for some compilers, such as a diagnostic that
+  /// changed in a newer release:
+  ///
+  /// ```swift
+  /// @Test(.swiftCompiler(atLeast: "6.5"))
+  /// func `missing cases are listed in one note`() async {
+  ///   // …
+  /// }
+  /// ```
+  ///
+  /// A development compiler counts as the release it leads to, so `6.5-dev` is at least `6.5`.
+  /// If the toolchain isn't installed, the test is skipped.
+  ///
+  /// - Parameters:
+  ///   - minimum: The oldest compiler version the test supports, or `nil` for no lower bound.
+  ///   - maximum: The compiler version the test stops supporting, or `nil` for no upper bound.
+  ///   - toolchain: The toolchain whose compiler to check, or `nil` for the default toolchain.
+  public static func swiftCompiler(
+    atLeast minimum: CompilerVersion? = nil,
+    below maximum: CompilerVersion? = nil,
+    toolchain: Toolchain? = nil
+  ) -> Self {
+    func format(_ version: CompilerVersion) -> String {
+      version.patch == 0 ? "\(version.major).\(version.minor)" : "\(version)"
+    }
+    let bounds = [minimum.map { "≥ \(format($0))" }, maximum.map { "< \(format($0))" }]
+      .compactMap { $0 }
+    let toolchain = toolchain ?? .default
+    let requirement =
+      bounds.isEmpty ? "an installed Swift compiler" : "a Swift compiler \(bounds.joined(separator: " and "))"
+    return .enabled("Requires \(requirement) (\(toolchain.name) toolchain)") {
+      do {
+        return try await toolchain.version().isIn(atLeast: minimum, below: maximum)
+      } catch is ToolchainNotInstalled {
+        return false
+      }
+    }
   }
 }
 
@@ -40,6 +92,7 @@ public struct _CompilationTestTrait: SuiteTrait, TestTrait {
   let imports: [String]
   let mode: CompilationMode?
   let record: RecordMode?
+  let toolchain: Toolchain?
 }
 
 extension _CompilationTestTrait: TestScoping {
@@ -48,7 +101,13 @@ extension _CompilationTestTrait: TestScoping {
     testCase: Test.Case?,
     performing function: () async throws -> Void
   ) async throws {
-    try await withCompilationTesting(mode: mode, imports: imports, flags: flags, record: record) {
+    try await withCompilationTesting(
+      mode: mode,
+      imports: imports,
+      flags: flags,
+      toolchain: toolchain,
+      record: record
+    ) {
       try await function()
     }
   }

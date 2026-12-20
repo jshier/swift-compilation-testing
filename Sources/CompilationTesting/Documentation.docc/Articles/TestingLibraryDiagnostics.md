@@ -4,7 +4,7 @@ Learn how to write tests against your library's compile-time diagnostics.
 
 The modules built for the test target are automatically made available to the snippets compiled
 by 
-[`assertCompilation`](<doc:assertCompilation(mode:imports:flags:message:record:of:diagnostics:fileID:file:function:line:column:)>).
+[`assertCompilation`](<doc:assertCompilation(mode:imports:flags:toolchains:message:record:of:diagnostics:fileID:file:function:line:column:)>).
 This lets you test the public surface of your own library, including unavailable APIs,
 deprecations, concurrency diagnostics, and macro diagnostics.
 
