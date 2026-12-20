@@ -622,7 +622,8 @@ private func installedToolchains() -> [InstalledToolchain] {
         let bundle = root.appendingPathComponent(item).resolvingSymlinksInPath()
         let name = String(item.dropLast(".xctoolchain".count))
         var identifiers: Set<String> = [item, name]
-        if let data = fileManager.contents(atPath: bundle.appendingPathComponent("Info.plist").path),
+        if let data = fileManager.contents(
+          atPath: bundle.appendingPathComponent("Info.plist").path),
           let plist = try? PropertyListSerialization.propertyList(from: data, format: nil)
             as? [String: Any]
         {

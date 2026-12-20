@@ -75,13 +75,54 @@ extension Trait where Self == ConditionTrait {
       .compactMap { $0 }
     let toolchain = toolchain ?? .default
     let requirement =
-      bounds.isEmpty ? "an installed Swift compiler" : "a Swift compiler \(bounds.joined(separator: " and "))"
+      bounds.isEmpty
+      ? "an installed Swift compiler" : "a Swift compiler \(bounds.joined(separator: " and "))"
     return .enabled("Requires \(requirement) (\(toolchain.name) toolchain)") {
       do {
         return try await toolchain.version().isIn(atLeast: minimum, below: maximum)
       } catch is ToolchainNotInstalled {
         return false
       }
+    }
+  }
+}
+
+extension Trait where Self == ConditionTrait {
+  /// Enables a test only where Xcode is installed: on macOS, with an Xcode, or with one of a
+  /// version.
+  ///
+  /// Use it for tests that compare Xcode versions, so that they're skipped on Linux and Windows,
+  /// where there's no Xcode, instead of only warning that each one isn't installed:
+  ///
+  /// ```swift
+  /// @Test(.xcodeInstalled())
+  /// func `diagnostics across Xcode versions`() async {
+  ///   await assertCompilation {
+  ///     // …
+  ///   } xcode27_2: {
+  ///     // …
+  ///   } xcode27_3: {
+  ///     // …
+  ///   }
+  /// }
+  /// ```
+  ///
+  /// The Xcode versions an assertion compares that aren't installed are still skipped one by
+  /// one, so a test runs where any Xcode is installed unless it names a version.
+  ///
+  /// - Parameter version: An Xcode version the test needs, as for ``Toolchain/xcode(_:name:)``,
+  ///   or `nil` for any Xcode.
+  public static func xcodeInstalled(_ version: String? = nil) -> Self {
+    let requirement = version.map { "Xcode \($0)" } ?? "an Xcode"
+    return .enabled("Requires \(requirement), which is only on macOS") {
+      #if os(macOS)
+        if let version {
+          return await Toolchain.xcode(version).isInstalled()
+        }
+        return !installedXcodes().isEmpty
+      #else
+        return false
+      #endif
     }
   }
 }

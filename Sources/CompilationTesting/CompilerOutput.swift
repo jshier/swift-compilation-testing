@@ -3,9 +3,9 @@ import Foundation
 /// A strategy for turning what the compiler produced into a value to assert on.
 ///
 /// Outputs are used with
-/// ``assertCompilation(_:mode:imports:flags:toolchains:message:record:of:output:fileID:file:function:line:column:)``,
+/// ``assertCompilation(_:mode:imports:flags:toolchains:message:record:of:output:swift6_0:swift6_1:swift6_2:swift6_3:swift6_4:swift6_5:xcode26_0:xcode26_1:xcode26_2:xcode26_3:xcode26_4:xcode27_0:xcode27_1:xcode27_2:xcode27_3:fileID:file:function:line:column:)``,
 /// which snapshots them inline. The built-in output is ``diagnostics``, which is what
-/// ``assertCompilation(mode:imports:flags:toolchains:message:record:of:diagnostics:fileID:file:function:line:column:)``
+/// ``assertCompilation(mode:imports:flags:toolchains:message:record:of:diagnostics:swift6_0:swift6_1:swift6_2:swift6_3:swift6_4:swift6_5:xcode26_0:xcode26_1:xcode26_2:xcode26_3:xcode26_4:xcode27_0:xcode27_1:xcode27_2:xcode27_3:fileID:file:function:line:column:)``
 /// asserts on.
 ///
 /// New outputs can be built from any ``CompilerArtifact``, or by transforming an existing output

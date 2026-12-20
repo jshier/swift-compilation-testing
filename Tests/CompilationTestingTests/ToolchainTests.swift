@@ -16,9 +16,42 @@ extension BaseSuite {
       }
       """
 
-    @Test func `diagnostics across Swift versions`() async {
-      // On a machine without one of these, its part of the snapshot is kept, with a warning.
-      await assertCompilation(toolchains: [.swift("6.4"), .swift("6.5")]) {
+    @Test func `a closure per Swift version`() async {
+      // On a machine without one of these, its closure is kept as recorded, with a warning.
+      await assertCompilation {
+        Self.nonExhaustiveSwitch
+      } swift6_4: {
+        """
+        enum Direction { case north, south, east, west }
+        func turn(_ direction: Direction) -> Int {
+          switch direction {
+          ˄
+          ╰─ error: switch must be exhaustive
+          ╰─ note: add missing case: '.south'
+          ╰─ note: add missing case: '.east'
+          ╰─ note: add missing case: '.west'
+          ╰─ note: add missing cases
+          case .north: 0
+          }
+        }
+        """
+      } swift6_5: {
+        """
+        enum Direction { case north, south, east, west }
+        func turn(_ direction: Direction) -> Int {
+          switch direction {
+          ˄
+          ╰─ error: switch must be exhaustive
+          ╰─ note: add missing cases: '.south', '.east', '.west'
+          case .north: 0
+          }
+        }
+        """
+      }
+    }
+
+    @Test func `version markers in the snapshot`() async {
+      await assertCompilation {
         Self.nonExhaustiveSwitch
       } diagnostics: {
         """
@@ -51,10 +84,7 @@ extension BaseSuite {
 
     @Test func `diagnostics across patch versions`() async {
       // Each patch can come from a different Xcode, which compiles with its own SDK.
-      await assertCompilation(
-        imports: ["Foundation"],
-        toolchains: [.swift("6.4.0"), .swift("6.4.2"), .swift("6.4.3"), .swift("6.4.4")]
-      ) {
+      await assertCompilation(imports: ["Foundation"]) {
         Self.nonExhaustiveSwitch + "\nlet date: Date = \"today\""
       } diagnostics: {
         """
@@ -80,22 +110,102 @@ extension BaseSuite {
       }
     }
 
-    @Test func `diagnostics across Xcode versions`() async {
-      await assertCompilation(
-        imports: ["Foundation"],
-        toolchains: [.xcode("27.0"), .xcode("27.2"), .xcode("27.3")]
-      ) {
+    @Test func `markers and version closures together`() async {
+      await assertCompilation {
+        Self.nonExhaustiveSwitch
+      } diagnostics: {
+        """
+        ── Swift 6.4.3 ──
+        enum Direction { case north, south, east, west }
+        func turn(_ direction: Direction) -> Int {
+          switch direction {
+          ˄
+          ╰─ error: switch must be exhaustive
+          ╰─ note: add missing case: '.south'
+          ╰─ note: add missing case: '.east'
+          ╰─ note: add missing case: '.west'
+          ╰─ note: add missing cases
+          case .north: 0
+          }
+        }
+        """
+      } swift6_5: {
+        """
+        enum Direction { case north, south, east, west }
+        func turn(_ direction: Direction) -> Int {
+          switch direction {
+          ˄
+          ╰─ error: switch must be exhaustive
+          ╰─ note: add missing cases: '.south', '.east', '.west'
+          case .north: 0
+          }
+        }
+        """
+      }
+    }
+
+    @Test(.xcodeInstalled())
+    func `a closure per Xcode version`() async {
+      await assertCompilation(imports: ["Foundation"]) {
         """
         let date: Date = "today"
         """
-      } diagnostics: {
+      } xcode27_0: {
         """
-        ── Xcode 27.0, Xcode 27.2, Xcode 27.3 ──
         import Foundation
 
         let date: Date = "today"
                          ˄
                          ╰─ error: cannot convert value of type 'String' to specified type 'Date'
+        """
+      } xcode27_2: {
+        """
+        import Foundation
+
+        let date: Date = "today"
+                         ˄
+                         ╰─ error: cannot convert value of type 'String' to specified type 'Date'
+        """
+      } xcode27_3: {
+        """
+        import Foundation
+
+        let date: Date = "today"
+                         ˄
+                         ╰─ error: cannot convert value of type 'String' to specified type 'Date'
+        """
+      }
+    }
+
+    @Test(.xcodeInstalled())
+    func `Xcode versions without a closure use markers`() async {
+      await assertCompilation {
+        """
+        let x: Int = "one"
+        """
+      } diagnostics: {
+        """
+        ── Xcode 27 ──
+        let x: Int = "one"
+                     ˄
+                     ╰─ error: cannot convert value of type 'String' to specified type 'Int'
+        """
+      }
+    }
+
+    @Test func `outputs compare versions too`() async {
+      let noteCount = CompilerOutput<String>.diagnostics.map {
+        $0.components(separatedBy: "╰─ note:").count - 1
+      }
+      await assertCompilation(noteCount) {
+        Self.nonExhaustiveSwitch
+      } swift6_4: {
+        """
+        4
+        """
+      } swift6_5: {
+        """
+        1
         """
       }
     }
@@ -255,6 +365,39 @@ extension BaseSuite {
       }
     }
 
+    @Test(
+      .enabled("Needs Swift 6.0 not to be installed") {
+        await !Toolchain.swift("6.0").isInstalled()
+      })
+    func `a missing version keeps its closure, and new ones go around it`() async {
+      await assertCompilation {
+        """
+        let x: Int = "one"
+        """
+      } diagnostics: {
+        """
+        ── Swift 5.0 ──
+        recorded with a toolchain this machine doesn't have
+        """
+      } swift6_0: {
+        """
+        recorded with a toolchain this machine doesn't have
+        """
+      } swift6_4: {
+        """
+        let x: Int = "one"
+                     ˄
+                     ╰─ error: cannot convert value of type 'String' to specified type 'Int'
+        """
+      } swift6_5: {
+        """
+        let x: Int = "one"
+                     ˄
+                     ╰─ error: cannot convert value of type 'String' to specified type 'Int'
+        """
+      }
+    }
+
     @Test func `no toolchains is skipped`() async {
       let none = await Toolchain.installed(atLeast: "99.0")
       #expect(none.isEmpty)
@@ -286,7 +429,8 @@ extension BaseSuite {
         ) == "6.4.4"
       )
       #expect(
-        CompilerVersion(parsing: "Swift version 6.4.3 (swift-6.4.3-RELEASE)\nTarget: aarch64-unknown-linux-gnu")
+        CompilerVersion(
+          parsing: "Swift version 6.4.3 (swift-6.4.3-RELEASE)\nTarget: aarch64-unknown-linux-gnu")
           == "6.4.3"
       )
       let development = CompilerVersion(

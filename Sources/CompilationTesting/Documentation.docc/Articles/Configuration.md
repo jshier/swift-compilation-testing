@@ -4,7 +4,7 @@ Learn how you can configure the environment code snippets are compiled in.
 
 It is possible to configure the complication environment for your code snippets, and it can be done
 for each 
-[`assertCompilation`](<doc:assertCompilation(mode:imports:flags:toolchains:message:record:of:diagnostics:fileID:file:function:line:column:)>)
+[`assertCompilation`](<doc:assertCompilation(mode:imports:flags:toolchains:message:record:of:diagnostics:swift6_0:swift6_1:swift6_2:swift6_3:swift6_4:swift6_5:xcode26_0:xcode26_1:xcode26_2:xcode26_3:xcode26_4:xcode27_0:xcode27_1:xcode27_2:xcode27_3:fileID:file:function:line:column:)>)
 or for an entire `@Test` or `@Suite`.
 
 To configure a particular `assertCompilation`, simply pass additional arguments to the function:
@@ -91,12 +91,11 @@ override an inherited ``SwiftFlag/warningsAsErrors`` setting.
 
 ## Swift versions
 
-Diagnostics change between compiler releases. Pass `toolchains` to compile a snippet with several
-compilers at once. Each one's diagnostics are rendered under a heading with its name, and
-compilers with identical diagnostics share a heading, so only the differences stand out:
+Diagnostics change between compiler releases. Each Swift release and Xcode version the library
+knows has a closure of its own, and giving one compiles the snippet with that version too:
 
 ```swift
-await assertCompilation(toolchains: [.swift("6.4"), .swift("6.5")]) {
+await assertCompilation {
   """
   enum Direction { case north, south, east, west }
   func turn(_ direction: Direction) -> Int {
@@ -105,9 +104,8 @@ await assertCompilation(toolchains: [.swift("6.4"), .swift("6.5")]) {
     }
   }
   """
-} diagnostics: {
+} swift6_4: {
   """
-  ── Swift 6.4 ──
   enum Direction { case north, south, east, west }
   func turn(_ direction: Direction) -> Int {
     switch direction {
@@ -120,7 +118,9 @@ await assertCompilation(toolchains: [.swift("6.4"), .swift("6.5")]) {
     case .north: 0
     }
   }
-  ── Swift 6.5 ──
+  """
+} swift6_5: {
+  """
   enum Direction { case north, south, east, west }
   func turn(_ direction: Direction) -> Int {
     switch direction {
@@ -134,25 +134,59 @@ await assertCompilation(toolchains: [.swift("6.4"), .swift("6.5")]) {
 }
 ```
 
-``Toolchain/swift(_:name:)`` names a version rather than a particular install, so the snapshot's
-headings are the same on every machine. `.swift("6.4")` is the newest 6.4.x installed, and
-`.swift("6.4.3")` only a 6.4.3. ``Toolchain/xcode(_:name:)`` names an Xcode instead:
+The closures are `swift6_0` through `swift6_5` for Swift releases, and `xcode26_0` through
+`xcode27_3` for Xcode versions, and they're written in that order. Any other version, such as a
+patch release or an Xcode the library doesn't list yet, goes in the `diagnostics` snapshot under
+a marker naming it. The markers also say what to compile with, versions with identical
+diagnostics share one, and markers and closures can be mixed:
 
 ```swift
-await assertCompilation(toolchains: [.xcode("27.2"), .xcode("27.3")]) {
+await assertCompilation {
+  // ...
+} diagnostics: {
+  """
+  ── Swift 6.4.2, Swift 6.4.3 ──
+  ...
+  ── Xcode 27 ──
+  ...
+  """
+} swift6_5: {
   // ...
 }
 ```
 
-No other toolchain manager is needed. Compilers are found on the `PATH`, in every Xcode in
-`/Applications` and `~/Applications` (whatever it's named, such as `Xcode_27.2.app`), in the
-Command Line Tools, among swift.org's toolchains, and among swiftly's on Linux. Each Xcode's
-compiler uses its own Xcode's SDK. ``Toolchain/installed(_:name:)`` and
-``Toolchain/init(name:swiftc:)`` pick a particular toolchain instead.
+A marker is `Swift` and a release or patch, `Xcode` and a version, `default`, or the name of a
+toolchain passed in `toolchains`. To record versions for the first time, pass them in
+`toolchains`. A version with a closure of its own is recorded in that closure, and any other
+under a marker:
+
+```swift
+await assertCompilation(toolchains: [.swift("6.4.3"), .swift("6.5"), .xcode("27.2")]) {
+  // ...
+}
+```
+
+``Toolchain/swift(_:name:)`` names a version rather than a particular install, so snapshots are
+the same on every machine. `.swift("6.4")` is the newest 6.4.x installed, and `.swift("6.4.3")`
+only a 6.4.3. ``Toolchain/xcode(_:name:)`` names an Xcode instead. No other toolchain manager is
+needed. Compilers are found on the `PATH`, in every Xcode in `/Applications` and
+`~/Applications` (whatever it's named, such as `Xcode_27.2.app`), in the Command Line Tools,
+among swift.org's toolchains, and among swiftly's on Linux. Each Xcode's compiler uses its own
+Xcode's SDK.
 
 A toolchain that isn't installed doesn't fail the test. Its assertions are skipped with a warning,
 and its part of the snapshot is kept as recorded, so a test that compares releases can run on a
 machine, or in a CI job, that only has one of them.
+
+Tests that compare Xcode versions can only run on macOS. Mark them with
+[`.xcodeInstalled()`](<doc:Testing/Trait/xcodeInstalled(_:)>) so they're skipped elsewhere:
+
+```swift
+@Test(.xcodeInstalled())
+func `diagnostics across Xcode versions`() async {
+  // ...
+}
+```
 
 To compile every assertion in a test or suite with another toolchain, pass it to the
 [`.compilation`](<doc:Testing/Trait/compilation(mode:imports:flags:toolchain:record:)>) trait. To
