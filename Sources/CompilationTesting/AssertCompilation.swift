@@ -48,8 +48,7 @@
 /// ```
 ///
 /// Diagnostics change between compiler releases, so the same code can be compiled with several
-/// compilers at once. Each Swift release and Xcode version the library knows has a closure of its
-/// own, which also says to compile with it:
+/// compilers at once. In place of a single snapshot, list one per version with ``Compiler`` and ``Xcode``:
 ///
 /// ```swift
 /// await assertCompilation {
@@ -57,24 +56,31 @@
 ///   enum Direction { case north, south }
 ///   func turn(_ d: Direction) -> Int { switch d { case .north: 1 } }
 ///   """
-/// } swift6_4: {
-///   """
-///   …
-///   ╰─ note: add missing case: '.south'
-///   …
-///   """
-/// } swift6_5: {
-///   """
-///   …
-///   ╰─ note: add missing cases: '.south'
-///   …
-///   """
+/// } diagnostics: {
+///   Compiler.v64 {
+///     """
+///     …
+///     ╰─ note: add missing case: '.south'
+///     …
+///     """
+///   }
+///   Compiler(atLeast: "6.5") {
+///     """
+///     …
+///     ╰─ note: add missing cases: '.south'
+///     …
+///     """
+///   }
 /// }
 /// ```
 ///
-/// Any other version, such as a patch release, goes in the `diagnostics` snapshot under a marker
-/// naming it, which also says to compile with it. Versions with identical diagnostics share a
-/// marker, and the two forms can be mixed:
+/// A version names a compiler to use as well, while a range holds the output of whichever
+/// compilers in it are used. The default toolchain is always used too, unless `toolchains` says
+/// otherwise, and each compiler's output is checked against the first snapshot that matches it.
+/// Leave out a snapshot's closure, as in `Compiler("6.6")`, to record it.
+///
+/// Versions can also be compared in a single snapshot, under markers that name them, which
+/// say what to compile with too. Versions with identical diagnostics share a marker:
 ///
 /// ```swift
 /// await assertCompilation {
@@ -86,15 +92,11 @@
 ///   ── Xcode 27 ──
 ///   …
 ///   """
-/// } swift6_5: {
-///   // …
 /// }
 /// ```
 ///
-/// To record versions for the first time, pass them in `toolchains`: the output of a version
-/// with a closure of its own is recorded in that closure, and that of any other under a marker.
-/// A toolchain that isn't installed is skipped with a warning, and its closure or marker is kept
-/// as recorded. See ``Toolchain`` for more information.
+/// A toolchain that isn't installed is skipped with a warning, and its snapshot or section is
+/// kept as recorded. See ``Toolchain`` for more information.
 ///
 /// See <doc:Configuration> for more information on configuring how snapshots are recorded.
 ///
@@ -105,9 +107,9 @@
 ///   - flags: Additional flags to pass to the Swift compiler, _e.g._
 ///     `[.languageMode(.v6)]`, `[.strictConcurrency(.complete)]`, etc. Appended after any
 ///     ambient flags.
-///   - toolchains: Toolchains to compile with, besides the versions whose closures are given and
-///     those the snapshot's markers name. When all are `nil` or absent, the ambient toolchain is
-///     used, and its diagnostics are recorded without a marker.
+///   - toolchains: The toolchains to compile with, or `nil` for those the snapshot's version
+///     markers name. With neither, the ambient toolchain is used, and its diagnostics are
+///     recorded without a marker.
 ///   - message: An optional description of the assertion, for inclusion in test results.
 ///   - record: The snapshot recording mode, or `nil` to inherit the ambient mode.
 ///   - code: The Swift source code to compile.
@@ -115,36 +117,6 @@
 ///     compiler's diagnostics, under a marker for each version, such as `── Swift 6.4.3 ──`, when
 ///     comparing versions. When omitted, the library will automatically write a snapshot into
 ///     your test file at the call site of the assertion.
-///   - swift6_0: A previously recorded snapshot of the diagnostics of Swift 6.0, which
-///     also says to compile with it, with ``Toolchain/swift(_:name:)``.
-///   - swift6_1: A previously recorded snapshot of the diagnostics of Swift 6.1, which
-///     also says to compile with it, with ``Toolchain/swift(_:name:)``.
-///   - swift6_2: A previously recorded snapshot of the diagnostics of Swift 6.2, which
-///     also says to compile with it, with ``Toolchain/swift(_:name:)``.
-///   - swift6_3: A previously recorded snapshot of the diagnostics of Swift 6.3, which
-///     also says to compile with it, with ``Toolchain/swift(_:name:)``.
-///   - swift6_4: A previously recorded snapshot of the diagnostics of Swift 6.4, which
-///     also says to compile with it, with ``Toolchain/swift(_:name:)``.
-///   - swift6_5: A previously recorded snapshot of the diagnostics of Swift 6.5, which
-///     also says to compile with it, with ``Toolchain/swift(_:name:)``.
-///   - xcode26_0: A previously recorded snapshot of the diagnostics of Xcode 26.0, which
-///     also says to compile with it, with ``Toolchain/xcode(_:name:)``.
-///   - xcode26_1: A previously recorded snapshot of the diagnostics of Xcode 26.1, which
-///     also says to compile with it, with ``Toolchain/xcode(_:name:)``.
-///   - xcode26_2: A previously recorded snapshot of the diagnostics of Xcode 26.2, which
-///     also says to compile with it, with ``Toolchain/xcode(_:name:)``.
-///   - xcode26_3: A previously recorded snapshot of the diagnostics of Xcode 26.3, which
-///     also says to compile with it, with ``Toolchain/xcode(_:name:)``.
-///   - xcode26_4: A previously recorded snapshot of the diagnostics of Xcode 26.4, which
-///     also says to compile with it, with ``Toolchain/xcode(_:name:)``.
-///   - xcode27_0: A previously recorded snapshot of the diagnostics of Xcode 27.0, which
-///     also says to compile with it, with ``Toolchain/xcode(_:name:)``.
-///   - xcode27_1: A previously recorded snapshot of the diagnostics of Xcode 27.1, which
-///     also says to compile with it, with ``Toolchain/xcode(_:name:)``.
-///   - xcode27_2: A previously recorded snapshot of the diagnostics of Xcode 27.2, which
-///     also says to compile with it, with ``Toolchain/xcode(_:name:)``.
-///   - xcode27_3: A previously recorded snapshot of the diagnostics of Xcode 27.3, which
-///     also says to compile with it, with ``Toolchain/xcode(_:name:)``.
 ///   - fileID: The file ID in which failure occurred.
 ///   - filePath: The file in which failure occurred.
 ///   - function: The function where the assertion occurs.
@@ -159,21 +131,6 @@ public func assertCompilation(
   record: RecordMode? = nil,
   of code: () -> String,
   diagnostics expected: (() -> String)? = nil,
-  swift6_0: (() -> String)? = nil,
-  swift6_1: (() -> String)? = nil,
-  swift6_2: (() -> String)? = nil,
-  swift6_3: (() -> String)? = nil,
-  swift6_4: (() -> String)? = nil,
-  swift6_5: (() -> String)? = nil,
-  xcode26_0: (() -> String)? = nil,
-  xcode26_1: (() -> String)? = nil,
-  xcode26_2: (() -> String)? = nil,
-  xcode26_3: (() -> String)? = nil,
-  xcode26_4: (() -> String)? = nil,
-  xcode27_0: (() -> String)? = nil,
-  xcode27_1: (() -> String)? = nil,
-  xcode27_2: (() -> String)? = nil,
-  xcode27_3: (() -> String)? = nil,
   fileID: StaticString = #fileID,
   file filePath: StaticString = #filePath,
   function: StaticString = #function,
@@ -190,24 +147,93 @@ public func assertCompilation(
     record: record,
     of: code,
     matches: expected,
-    versions: [
-      swift6_0,
-      swift6_1,
-      swift6_2,
-      swift6_3,
-      swift6_4,
-      swift6_5,
-      xcode26_0,
-      xcode26_1,
-      xcode26_2,
-      xcode26_3,
-      xcode26_4,
-      xcode27_0,
-      xcode27_1,
-      xcode27_2,
-      xcode27_3,
-    ],
     trailingClosureLabel: "diagnostics",
+    fileID: fileID,
+    file: filePath,
+    function: function,
+    line: line,
+    column: column
+  )
+}
+
+/// Asserts that a given piece of Swift source code emits certain diagnostics when compiled with
+/// each of several Swift or Xcode versions.
+///
+/// List a snapshot per version, or range of versions, with ``Compiler`` and ``Xcode``:
+///
+/// ```swift
+/// await assertCompilation {
+///   """
+///   enum Direction { case north, south }
+///   func turn(_ d: Direction) -> Int { switch d { case .north: 1 } }
+///   """
+/// } diagnostics: {
+///   Compiler.v64 {
+///     """
+///     …
+///     """
+///   }
+///   Compiler(atLeast: "6.5") {
+///     """
+///     …
+///     """
+///   }
+/// }
+/// ```
+///
+/// The compilers used are those the snapshots name with a single version, as in
+/// `Compiler.v64` or `Xcode.v27_2`, and the default toolchain, or, in its
+/// place, the `toolchains` given. Each compiler's diagnostics are checked against the first
+/// snapshot that matches its version. A snapshot without a closure, as in `Compiler("6.6")`,
+/// is recorded, and a compiler that isn't installed is skipped with a warning, keeping its
+/// snapshot as recorded.
+///
+/// A compiler that no snapshot matches fails the assertion, unless it's the default toolchain,
+/// which only warns: add a snapshot for its version to record it.
+///
+/// - Parameters:
+///   - mode: The compilation mode to use, or `nil` to inherit the ambient mode. The root default
+///     is ``CompilationMode/library``.
+///   - imports: Additional module names to import. Appended after any ambient imports.
+///   - flags: Additional flags to pass to the Swift compiler, _e.g._
+///     `[.languageMode(.v6)]`, `[.strictConcurrency(.complete)]`, etc. Appended after any
+///     ambient flags.
+///   - toolchains: The toolchains to compile with besides those the snapshots name, or `nil` for
+///     the ambient toolchain.
+///   - message: An optional description of the assertion, for inclusion in test results.
+///   - record: The snapshot recording mode, or `nil` to inherit the ambient mode.
+///   - code: The Swift source code to compile.
+///   - snapshots: A snapshot per version, built from ``Compiler`` and ``Xcode`` values.
+///   - fileID: The file ID in which failure occurred.
+///   - filePath: The file in which failure occurred.
+///   - function: The function where the assertion occurs.
+///   - line: The line number on which failure occurred.
+///   - column: The column on which failure occurred.
+public func assertCompilation(
+  mode: CompilationMode? = nil,
+  imports: [String] = [],
+  flags: [SwiftFlag] = [],
+  toolchains: [Toolchain]? = nil,
+  message: @autoclosure () -> String = "",
+  record: RecordMode? = nil,
+  of code: () -> String,
+  @VersionedSnapshotBuilder diagnostics snapshots: () -> VersionedSnapshots,
+  fileID: StaticString = #fileID,
+  file filePath: StaticString = #filePath,
+  function: StaticString = #function,
+  line: UInt = #line,
+  column: UInt = #column
+) async {
+  await assertVersionedOutput(
+    .diagnostics,
+    mode: mode,
+    imports: imports,
+    flags: flags,
+    toolchains: toolchains,
+    message: message(),
+    record: record,
+    of: code,
+    snapshots: snapshots(),
     fileID: fileID,
     file: filePath,
     function: function,

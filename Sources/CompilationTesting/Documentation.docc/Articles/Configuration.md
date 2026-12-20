@@ -4,7 +4,7 @@ Learn how you can configure the environment code snippets are compiled in.
 
 It is possible to configure the complication environment for your code snippets, and it can be done
 for each 
-[`assertCompilation`](<doc:assertCompilation(mode:imports:flags:toolchains:message:record:of:diagnostics:swift6_0:swift6_1:swift6_2:swift6_3:swift6_4:swift6_5:xcode26_0:xcode26_1:xcode26_2:xcode26_3:xcode26_4:xcode27_0:xcode27_1:xcode27_2:xcode27_3:fileID:file:function:line:column:)>)
+[`assertCompilation`](<doc:assertCompilation(mode:imports:flags:toolchains:message:record:of:diagnostics:fileID:file:function:line:column:)-4fgvx>)
 or for an entire `@Test` or `@Suite`.
 
 To configure a particular `assertCompilation`, simply pass additional arguments to the function:
@@ -91,8 +91,8 @@ override an inherited ``SwiftFlag/warningsAsErrors`` setting.
 
 ## Swift versions
 
-Diagnostics change between compiler releases. Each Swift release and Xcode version the library
-knows has a closure of its own, and giving one compiles the snippet with that version too:
+Diagnostics change between compiler releases. In place of a single snapshot, list one per version
+with ``Compiler`` and ``Xcode``, one per line:
 
 ```swift
 await assertCompilation {
@@ -104,41 +104,55 @@ await assertCompilation {
     }
   }
   """
-} swift6_4: {
-  """
-  enum Direction { case north, south, east, west }
-  func turn(_ direction: Direction) -> Int {
-    switch direction {
-    ˄
-    ╰─ error: switch must be exhaustive
-    ╰─ note: add missing case: '.south'
-    ╰─ note: add missing case: '.east'
-    ╰─ note: add missing case: '.west'
-    ╰─ note: add missing cases
-    case .north: 0
+} diagnostics: {
+  Compiler.v64 {
+    """
+    enum Direction { case north, south, east, west }
+    func turn(_ direction: Direction) -> Int {
+      switch direction {
+      ˄
+      ╰─ error: switch must be exhaustive
+      ╰─ note: add missing case: '.south'
+      ╰─ note: add missing case: '.east'
+      ╰─ note: add missing case: '.west'
+      ╰─ note: add missing cases
+      case .north: 0
+      }
     }
+    """
   }
-  """
-} swift6_5: {
-  """
-  enum Direction { case north, south, east, west }
-  func turn(_ direction: Direction) -> Int {
-    switch direction {
-    ˄
-    ╰─ error: switch must be exhaustive
-    ╰─ note: add missing cases: '.south', '.east', '.west'
-    case .north: 0
+  Compiler(atLeast: "6.5") {
+    """
+    enum Direction { case north, south, east, west }
+    func turn(_ direction: Direction) -> Int {
+      switch direction {
+      ˄
+      ╰─ error: switch must be exhaustive
+      ╰─ note: add missing cases: '.south', '.east', '.west'
+      case .north: 0
+      }
     }
+    """
   }
-  """
 }
 ```
 
-The closures are `swift6_0` through `swift6_5` for Swift releases, and `xcode26_0` through
-`xcode27_3` for Xcode versions, and they're written in that order. Any other version, such as a
-patch release or an Xcode the library doesn't list yet, goes in the `diagnostics` snapshot under
-a marker naming it. The markers also say what to compile with, versions with identical
-diagnostics share one, and markers and closures can be mixed:
+A single version, such as `Compiler.v64`, `Compiler("6.4.3")`, or
+`Xcode.v27_2`, says to compile with that version as well. A range, such as
+`Compiler(atLeast: "6.5")` or `Xcode(below: "27")`, holds the output of whichever
+compilers in it are used, without asking for any. The default toolchain is always used, unless
+`toolchains` lists the toolchains to use in its place, and each compiler's output is checked
+against the first snapshot that matches it. So the test above compiles with a 6.4 and the
+default toolchain: on a machine whose default is 6.5 or later, it compiles twice, and with a
+6.4 default, once.
+
+To record a version, add it without a closure, as in `Compiler("6.6")`: the library writes its
+closure on the next run. A compiler that no snapshot matches fails the assertion, unless it's the
+default toolchain, which only warns. Two compilers that match the same snapshot, such as 6.5 and
+6.6 under `Compiler(atLeast: "6.5")`, must produce the same output.
+
+Versions can also be compared in a single snapshot, under markers that name them. The markers
+also say what to compile with, and versions with identical diagnostics share one:
 
 ```swift
 await assertCompilation {
@@ -150,15 +164,12 @@ await assertCompilation {
   ── Xcode 27 ──
   ...
   """
-} swift6_5: {
-  // ...
 }
 ```
 
 A marker is `Swift` and a release or patch, `Xcode` and a version, `default`, or the name of a
-toolchain passed in `toolchains`. To record versions for the first time, pass them in
-`toolchains`. A version with a closure of its own is recorded in that closure, and any other
-under a marker:
+toolchain passed in `toolchains`. To record markers for the first time, pass the versions in
+`toolchains`:
 
 ```swift
 await assertCompilation(toolchains: [.swift("6.4.3"), .swift("6.5"), .xcode("27.2")]) {

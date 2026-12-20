@@ -212,6 +212,11 @@ public struct Toolchain: Sendable, Hashable, CustomStringConvertible {
     /// The macOS SDK of the Xcode or Command Line Tools the compiler belongs to, if it belongs
     /// to one.
     var sdk: String?
+    /// The compiler's own path, with links resolved, and `/usr/bin/swiftc` resolved to the
+    /// compiler it runs, or `nil` if it can't be found.
+    var path: String?
+    /// The version of the Xcode the compiler belongs to, if it belongs to one.
+    var xcodeVersion: [Int]?
   }
 
   func resolve() async throws -> Resolved {
@@ -288,7 +293,24 @@ public struct Toolchain: Sendable, Hashable, CustomStringConvertible {
       else {
         throw ToolError(description: "Unrecognized compiler version: \(banner)")
       }
-      return Resolved(executable: executable, version: version, sdk: swiftc.flatMap(sdk(of:)))
+      var path = swiftc ?? executableOnPath(swiftcExecutableName)
+      #if os(macOS)
+        // `/usr/bin/swiftc` runs the selected Xcode's compiler, or the one `TOOLCHAINS` names.
+        if path.map({ URL(fileURLWithPath: $0).resolvingSymlinksInPath().path })
+          == "/usr/bin/swiftc"
+        {
+          path = try? await runChecked(.name("xcrun"), ["--find", "swiftc"])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+      #endif
+      path = path.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
+      return Resolved(
+        executable: executable,
+        version: version,
+        sdk: swiftc.flatMap(sdk(of:)),
+        path: path,
+        xcodeVersion: path.flatMap(xcodeVersion(ofCompilerAt:))
+      )
     }
   }
 
@@ -486,6 +508,31 @@ private func sdk(of swiftc: String) -> String? {
 
 private let commandLineToolsDirectory = "/Library/Developer/CommandLineTools"
 
+/// The version of the Xcode a compiler belongs to, _e.g._ `[27, 2]`, if it belongs to one.
+private func xcodeVersion(ofCompilerAt path: String) -> [Int]? {
+  #if os(macOS)
+    guard let range = path.range(of: "/Contents/Developer/") else { return nil }
+    let version = xcodeVersionString(app: URL(fileURLWithPath: String(path[..<range.lowerBound])))
+    let components = version.split(separator: ".").compactMap { Int($0) }
+    return components.isEmpty ? nil : components
+  #else
+    return nil
+  #endif
+}
+
+#if os(macOS)
+  /// An Xcode app's version, _e.g._ `27.2`, from its `version.plist` or `Info.plist`.
+  private func xcodeVersionString(app: URL) -> String {
+    let plist = ["Contents/version.plist", "Contents/Info.plist"].lazy
+      .compactMap { FileManager.default.contents(atPath: app.appendingPathComponent($0).path) }
+      .compactMap {
+        try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any]
+      }
+      .first
+    return plist?["CFBundleShortVersionString"] as? String ?? ""
+  }
+#endif
+
 private struct InstalledToolchain {
   var name: String
   var swiftc: String
@@ -549,13 +596,7 @@ private struct InstalledToolchain {
       let swiftc = developer + "/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc"
       guard fileManager.isExecutableFile(atPath: swiftc), seen.insert(app.path).inserted
       else { continue }
-      let plist = ["Contents/version.plist", "Contents/Info.plist"].lazy
-        .compactMap { fileManager.contents(atPath: app.appendingPathComponent($0).path) }
-        .compactMap {
-          try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any]
-        }
-        .first
-      let versionString = plist?["CFBundleShortVersionString"] as? String ?? ""
+      let versionString = xcodeVersionString(app: app)
       xcodes.append(
         InstalledXcode(
           name: app.deletingPathExtension().lastPathComponent,

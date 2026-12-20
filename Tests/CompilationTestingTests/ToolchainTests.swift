@@ -16,37 +16,77 @@ extension BaseSuite {
       }
       """
 
-    @Test func `a closure per Swift version`() async {
-      // On a machine without one of these, its closure is kept as recorded, with a warning.
+    @Test func `a snapshot per Swift version`() async {
+      // On a machine without one of these, its snapshot is kept as recorded, with a warning.
       await assertCompilation {
         Self.nonExhaustiveSwitch
-      } swift6_4: {
-        """
-        enum Direction { case north, south, east, west }
-        func turn(_ direction: Direction) -> Int {
-          switch direction {
-          ˄
-          ╰─ error: switch must be exhaustive
-          ╰─ note: add missing case: '.south'
-          ╰─ note: add missing case: '.east'
-          ╰─ note: add missing case: '.west'
-          ╰─ note: add missing cases
-          case .north: 0
+      } diagnostics: {
+        Compiler.v64 {
+          """
+          enum Direction { case north, south, east, west }
+          func turn(_ direction: Direction) -> Int {
+            switch direction {
+            ˄
+            ╰─ error: switch must be exhaustive
+            ╰─ note: add missing case: '.south'
+            ╰─ note: add missing case: '.east'
+            ╰─ note: add missing case: '.west'
+            ╰─ note: add missing cases
+            case .north: 0
+            }
           }
+          """
         }
-        """
-      } swift6_5: {
-        """
-        enum Direction { case north, south, east, west }
-        func turn(_ direction: Direction) -> Int {
-          switch direction {
-          ˄
-          ╰─ error: switch must be exhaustive
-          ╰─ note: add missing cases: '.south', '.east', '.west'
-          case .north: 0
+        Compiler.v65 {
+          """
+          enum Direction { case north, south, east, west }
+          func turn(_ direction: Direction) -> Int {
+            switch direction {
+            ˄
+            ╰─ error: switch must be exhaustive
+            ╰─ note: add missing cases: '.south', '.east', '.west'
+            case .north: 0
+            }
           }
+          """
         }
-        """
+      }
+    }
+
+    @Test func `one test for whichever compiler is in use`() async {
+      // No version is named, so only the default toolchain compiles, against the range it's in.
+      await assertCompilation {
+        Self.nonExhaustiveSwitch
+      } diagnostics: {
+        Compiler(below: "6.5") {
+          """
+          enum Direction { case north, south, east, west }
+          func turn(_ direction: Direction) -> Int {
+            switch direction {
+            ˄
+            ╰─ error: switch must be exhaustive
+            ╰─ note: add missing case: '.south'
+            ╰─ note: add missing case: '.east'
+            ╰─ note: add missing case: '.west'
+            ╰─ note: add missing cases
+            case .north: 0
+            }
+          }
+          """
+        }
+        Compiler(atLeast: "6.5") {
+          """
+          enum Direction { case north, south, east, west }
+          func turn(_ direction: Direction) -> Int {
+            switch direction {
+            ˄
+            ╰─ error: switch must be exhaustive
+            ╰─ note: add missing cases: '.south', '.east', '.west'
+            case .north: 0
+            }
+          }
+          """
+        }
       }
     }
 
@@ -110,75 +150,98 @@ extension BaseSuite {
       }
     }
 
-    @Test func `markers and version closures together`() async {
-      await assertCompilation {
+    @Test func `ranges hold the output of every compiler in them`() async {
+      await assertCompilation(toolchains: [.swift("6.4.2"), .swift("6.4.3"), .swift("6.5")]) {
         Self.nonExhaustiveSwitch
       } diagnostics: {
-        """
-        ── Swift 6.4.3 ──
-        enum Direction { case north, south, east, west }
-        func turn(_ direction: Direction) -> Int {
-          switch direction {
-          ˄
-          ╰─ error: switch must be exhaustive
-          ╰─ note: add missing case: '.south'
-          ╰─ note: add missing case: '.east'
-          ╰─ note: add missing case: '.west'
-          ╰─ note: add missing cases
-          case .north: 0
+        Compiler(below: "6.5") {
+          """
+          enum Direction { case north, south, east, west }
+          func turn(_ direction: Direction) -> Int {
+            switch direction {
+            ˄
+            ╰─ error: switch must be exhaustive
+            ╰─ note: add missing case: '.south'
+            ╰─ note: add missing case: '.east'
+            ╰─ note: add missing case: '.west'
+            ╰─ note: add missing cases
+            case .north: 0
+            }
           }
+          """
         }
-        """
-      } swift6_5: {
-        """
-        enum Direction { case north, south, east, west }
-        func turn(_ direction: Direction) -> Int {
-          switch direction {
-          ˄
-          ╰─ error: switch must be exhaustive
-          ╰─ note: add missing cases: '.south', '.east', '.west'
-          case .north: 0
+        Compiler(atLeast: "6.5") {
+          """
+          enum Direction { case north, south, east, west }
+          func turn(_ direction: Direction) -> Int {
+            switch direction {
+            ˄
+            ╰─ error: switch must be exhaustive
+            ╰─ note: add missing cases: '.south', '.east', '.west'
+            case .north: 0
+            }
           }
+          """
         }
-        """
       }
     }
 
     @Test(.xcodeInstalled())
-    func `a closure per Xcode version`() async {
+    func `a snapshot per Xcode version`() async {
       await assertCompilation(imports: ["Foundation"]) {
         """
         let date: Date = "today"
         """
-      } xcode27_0: {
-        """
-        import Foundation
+      } diagnostics: {
+        Xcode.v27_0 {
+          """
+          import Foundation
 
-        let date: Date = "today"
-                         ˄
-                         ╰─ error: cannot convert value of type 'String' to specified type 'Date'
-        """
-      } xcode27_2: {
-        """
-        import Foundation
+          let date: Date = "today"
+                           ˄
+                           ╰─ error: cannot convert value of type 'String' to specified type 'Date'
+          """
+        }
+        Xcode.v27_2 {
+          """
+          import Foundation
 
-        let date: Date = "today"
-                         ˄
-                         ╰─ error: cannot convert value of type 'String' to specified type 'Date'
-        """
-      } xcode27_3: {
-        """
-        import Foundation
+          let date: Date = "today"
+                           ˄
+                           ╰─ error: cannot convert value of type 'String' to specified type 'Date'
+          """
+        }
+        Xcode.v27_3 {
+          """
+          import Foundation
 
-        let date: Date = "today"
-                         ˄
-                         ╰─ error: cannot convert value of type 'String' to specified type 'Date'
-        """
+          let date: Date = "today"
+                           ˄
+                           ╰─ error: cannot convert value of type 'String' to specified type 'Date'
+          """
+        }
       }
     }
 
     @Test(.xcodeInstalled())
-    func `Xcode versions without a closure use markers`() async {
+    func `the default toolchain matches the Xcode it comes from`() async {
+      await assertCompilation {
+        """
+        let x: Int = "one"
+        """
+      } diagnostics: {
+        Xcode(atLeast: "27") {
+          """
+          let x: Int = "one"
+                       ˄
+                       ╰─ error: cannot convert value of type 'String' to specified type 'Int'
+          """
+        }
+      }
+    }
+
+    @Test(.xcodeInstalled())
+    func `Xcode versions in markers`() async {
       await assertCompilation {
         """
         let x: Int = "one"
@@ -199,14 +262,67 @@ extension BaseSuite {
       }
       await assertCompilation(noteCount) {
         Self.nonExhaustiveSwitch
-      } swift6_4: {
-        """
-        4
-        """
-      } swift6_5: {
-        """
-        1
-        """
+      } output: {
+        Compiler.v64 {
+          """
+          4
+          """
+        }
+        Compiler.v65 {
+          """
+          1
+          """
+        }
+      }
+    }
+
+    @Test(.swiftCompiler(toolchain: .swift("6.4")))
+    func `a compiler no snapshot matches fails`() async {
+      await withKnownIssue {
+        await assertCompilation(toolchains: [.swift("6.4")]) {
+          """
+          let x: Int = "one"
+          """
+        } diagnostics: {
+          Xcode("1.0") {
+            """
+            never compiled
+            """
+          }
+        }
+      } matching: { issue in
+        issue.description.contains("No snapshot matches")
+      }
+    }
+
+    @Test(
+      .swiftCompiler(toolchain: .swift("6.4")),
+      .swiftCompiler(toolchain: .swift("6.5"))
+    )
+    func `compilers that differ under one snapshot fail`() async {
+      await withKnownIssue {
+        await assertCompilation(toolchains: [.swift("6.4"), .swift("6.5")]) {
+          Self.nonExhaustiveSwitch
+        } diagnostics: {
+          Compiler(atLeast: "6.0") {
+            """
+            enum Direction { case north, south, east, west }
+            func turn(_ direction: Direction) -> Int {
+              switch direction {
+              ˄
+              ╰─ error: switch must be exhaustive
+              ╰─ note: add missing case: '.south'
+              ╰─ note: add missing case: '.east'
+              ╰─ note: add missing case: '.west'
+              ╰─ note: add missing cases
+              case .north: 0
+              }
+            }
+            """
+          }
+        }
+      } matching: { issue in
+        issue.description.contains("their output differs")
       }
     }
 
@@ -368,33 +484,26 @@ extension BaseSuite {
     @Test(
       .enabled("Needs Swift 6.0 not to be installed") {
         await !Toolchain.swift("6.0").isInstalled()
-      })
-    func `a missing version keeps its closure, and new ones go around it`() async {
+      }
+    )
+    func `a missing version keeps its snapshot`() async {
       await assertCompilation {
         """
         let x: Int = "one"
         """
       } diagnostics: {
-        """
-        ── Swift 5.0 ──
-        recorded with a toolchain this machine doesn't have
-        """
-      } swift6_0: {
-        """
-        recorded with a toolchain this machine doesn't have
-        """
-      } swift6_4: {
-        """
-        let x: Int = "one"
-                     ˄
-                     ╰─ error: cannot convert value of type 'String' to specified type 'Int'
-        """
-      } swift6_5: {
-        """
-        let x: Int = "one"
-                     ˄
-                     ╰─ error: cannot convert value of type 'String' to specified type 'Int'
-        """
+        Compiler.v60 {
+          """
+          recorded with a toolchain this machine doesn't have
+          """
+        }
+        Compiler.v64 {
+          """
+          let x: Int = "one"
+                       ˄
+                       ╰─ error: cannot convert value of type 'String' to specified type 'Int'
+          """
+        }
       }
     }
 

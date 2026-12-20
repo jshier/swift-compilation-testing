@@ -99,10 +99,9 @@ extension Trait where Self == ConditionTrait {
   /// func `diagnostics across Xcode versions`() async {
   ///   await assertCompilation {
   ///     // …
-  ///   } xcode27_2: {
-  ///     // …
-  ///   } xcode27_3: {
-  ///     // …
+  ///   } diagnostics: {
+  ///     Xcode.v27_2()
+  ///     Xcode.v27_3()
   ///   }
   /// }
   /// ```

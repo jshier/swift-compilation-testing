@@ -4,7 +4,7 @@ Learn how to write tests against your library's compile-time diagnostics.
 
 The modules built for the test target are automatically made available to the snippets compiled
 by 
-[`assertCompilation`](<doc:assertCompilation(mode:imports:flags:toolchains:message:record:of:diagnostics:swift6_0:swift6_1:swift6_2:swift6_3:swift6_4:swift6_5:xcode26_0:xcode26_1:xcode26_2:xcode26_3:xcode26_4:xcode27_0:xcode27_1:xcode27_2:xcode27_3:fileID:file:function:line:column:)>).
+[`assertCompilation`](<doc:assertCompilation(mode:imports:flags:toolchains:message:record:of:diagnostics:fileID:file:function:line:column:)-4fgvx>).
 This lets you test the public surface of your own library, including unavailable APIs,
 deprecations, concurrency diagnostics, and macro diagnostics.
 
