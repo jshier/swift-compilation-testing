@@ -57,17 +57,32 @@ extension BaseSuite {
         oldAPI()
         """
       } diagnostics: {
-        """
-        @available(*, unavailable, renamed: "newAPI")
-        func oldAPI() {}
-             ˄
-             ╰─ note: 'oldAPI()' has been explicitly marked unavailable here
+        Compiler.v64 {
+          """
+          @available(*, unavailable, renamed: "newAPI")
+          func oldAPI() {}
+               ˄
+               ╰─ note: 'oldAPI()' has been explicitly marked unavailable here
 
-        oldAPI()
-        ˄
-        ╰─ error: 'oldAPI()' has been renamed to 'newAPI'
-        ╰─ fix-it: newAPI
-        """
+          oldAPI()
+          ˄
+          ╰─ error: 'oldAPI()' has been renamed to 'newAPI'
+          ╰─ fix-it: newAPI
+          """
+        }
+        Compiler.atLeast(.v65) {
+          """
+          @available(*, unavailable, renamed: "newAPI")
+          ˄
+          ╰─ note: 'oldAPI()' has been explicitly marked unavailable here
+          func oldAPI() {}
+
+          oldAPI()
+          ˄
+          ╰─ error: 'oldAPI()' has been renamed to 'newAPI'
+          ╰─ fix-it: newAPI
+          """
+        }
       }
     }
 
@@ -371,18 +386,34 @@ extension BaseSuite {
         #sourceLocation()
         """
       } diagnostics: {
-        """
-        Failed to compile: 'swiftc' terminated with status exited(1): …
+        Compiler.v64 {
+          """
+          Failed to compile: 'swiftc' terminated with status exited(1): …
 
-        Other.swift:3:1: error: 'oldAPI()' has been renamed to 'newAPI'
-        oldAPI()
-        ^~~~~~
-        newAPI
-        Other.swift:2:6: note: 'oldAPI()' has been explicitly marked unavailable here
-        func oldAPI() {}
-             ^
+          Other.swift:3:1: error: 'oldAPI()' has been renamed to 'newAPI'
+          oldAPI()
+          ^~~~~~
+          newAPI
+          Other.swift:2:6: note: 'oldAPI()' has been explicitly marked unavailable here
+          func oldAPI() {}
+               ^
 
-        """
+          """
+        }
+        Compiler.atLeast(.v65) {
+          """
+          Failed to compile: 'swiftc' terminated with status exited(1): …
+
+          Other.swift:3:1: error: 'oldAPI()' has been renamed to 'newAPI'
+          oldAPI()
+          ^~~~~~
+          newAPI
+          Other.swift:1:1: note: 'oldAPI()' has been explicitly marked unavailable here
+          @available(*, unavailable, renamed: "newAPI")
+          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+          """
+        }
       }
     }
 
